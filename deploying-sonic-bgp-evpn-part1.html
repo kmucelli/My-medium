@@ -1,0 +1,1304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Deploying SONiC in a BGP EVPN Data Center Architecture - Part 1</title>
+    <style>
+        /* Base & Typography */
+        :root {
+            --bg-color: #ffffff;
+            --text-color: #242424;
+            --text-light: #555555;
+            --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --mono-font: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+            --link-color: #1a8917;
+            --code-bg: #f6f8fa;
+            --code-border: #e1e4e8;
+            --border-color: #eaeaea;
+            --amber: #f59f00;
+            --amber-bg: #fffbf0;
+            --max-width: 920px;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: var(--font-family);
+            line-height: 1.7;
+            font-size: 1.125rem;
+            margin: 0;
+            padding: 0;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        .container {
+            max-width: var(--max-width);
+            margin: 0 auto;
+            padding: 4rem 20px;
+        }
+
+        /* Header */
+        header {
+            margin-bottom: 3rem;
+            text-align: left;
+        }
+
+        h1.title {
+            font-size: 2.5rem;
+            line-height: 1.2;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: #111;
+        }
+
+        p.deck {
+            font-size: 1.25rem;
+            color: var(--text-light);
+            margin-top: 0;
+            margin-bottom: 1.5rem;
+            font-weight: 400;
+        }
+
+        .meta {
+            font-size: 0.95rem;
+            color: var(--text-light);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Headings */
+        h2 {
+            font-size: 1.8rem;
+            margin-top: 3.5rem;
+            margin-bottom: 1rem;
+            font-weight: 700;
+            color: #111;
+        }
+
+        h3 {
+            font-size: 1.3rem;
+            margin-top: 2.5rem;
+            margin-bottom: 0.8rem;
+            font-weight: 600;
+        }
+
+        /* Text Elements */
+        p, ul, ol {
+            margin-bottom: 1.5rem;
+        }
+
+        ul, ol {
+            padding-left: 1.5rem;
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        hr {
+            border: 0;
+            border-top: 1px solid var(--border-color);
+            margin: 3rem 0;
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        /* Callouts / Blockquotes */
+        .callout {
+            padding: 1.2rem 1.5rem;
+            border-left: 4px solid #dcdcdc;
+            background: #fafafa;
+            margin: 2rem 0;
+            border-radius: 0 4px 4px 0;
+            font-size: 1rem;
+            color: #333;
+        }
+
+        .callout.warning {
+            border-left-color: var(--amber);
+            background: var(--amber-bg);
+        }
+
+        .callout.warning strong {
+            color: #b97500;
+            display: block;
+            margin-bottom: 0.5rem;
+            font-size: 1.05rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Tables */
+        .table-wrapper {
+            margin: 2rem 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95rem;
+            table-layout: fixed;
+            white-space: normal;
+        }
+
+        th, td {
+            padding: 12px 16px;
+            border: 1px solid var(--border-color);
+            text-align: left;
+            vertical-align: top;
+            overflow-wrap: anywhere;
+        }
+
+        td code, th code {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        th {
+            background-color: var(--code-bg);
+            font-weight: 600;
+            color: #24292e;
+        }
+
+        tr:nth-child(even) {
+            background-color: #fbfbfc;
+        }
+
+        /* Troubleshooting table: wrap instead of scroll */
+        .tshoot-table table { white-space: normal; table-layout: fixed; }
+        .tshoot-table th, .tshoot-table td { vertical-align: top; }
+        .tshoot-table th:nth-child(1), .tshoot-table td:nth-child(1) { width: 42%; }
+        .tshoot-table th:nth-child(2), .tshoot-table td:nth-child(2) { width: 32%; }
+        .tshoot-table th:nth-child(3), .tshoot-table td:nth-child(3) { width: 26%; }
+        .tshoot-table code { white-space: normal; overflow-wrap: anywhere; }
+
+        /* Code & Preformatted */
+        code {
+            font-family: var(--mono-font);
+            font-size: 0.85em;
+            background-color: var(--code-bg);
+            padding: 0.2em 0.4em;
+            border-radius: 3px;
+        }
+
+        .code-block-wrapper {
+            position: relative;
+            margin: 2rem 0;
+        }
+
+        pre {
+            background-color: var(--code-bg);
+            border: 1px solid var(--code-border);
+            border-radius: 6px;
+            padding: 1.5rem;
+            overflow-x: auto;
+            margin: 0;
+            line-height: 1.5;
+            font-family: var(--mono-font);
+            font-size: 0.85rem;
+            color: #24292e;
+        }
+
+        pre code {
+            background-color: transparent;
+            padding: 0;
+            border-radius: 0;
+            font-size: 1em;
+        }
+
+        /* Copy Button */
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #ffffff;
+            border: 1px solid var(--code-border);
+            color: var(--text-light);
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: var(--font-family);
+        }
+
+        .copy-btn:hover {
+            color: var(--text-color);
+            border-color: #c6cbd1;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .copy-btn.copied {
+            background: #e6ffed;
+            color: #1a7f37;
+            border-color: #1a7f37;
+        }
+
+        /* Syntax Highlight */
+        .nx-comment {
+            color: #6a737d;
+            font-style: italic;
+            opacity: 0.8;
+        }
+
+        /* Table of Contents */
+        .toc {
+            background: #fafafa;
+            border: 1px solid var(--border-color);
+            padding: 1.5rem;
+            border-radius: 6px;
+            margin: 2rem 0 3rem 0;
+            font-size: 1rem;
+        }
+
+        .toc h3 {
+            margin-top: 0;
+            margin-bottom: 1rem;
+            font-size: 1.1rem;
+        }
+
+        .toc ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .toc li {
+            margin-bottom: 0.5rem;
+        }
+
+        /* Topology figure */
+        .topo-figure {
+            margin: 2rem 0 2.5rem 0;
+            text-align: center;
+        }
+        .topo-figure svg {
+            width: 100%;
+            max-width: 700px;
+            height: auto;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: #fff;
+        }
+        .topo-figure figcaption {
+            margin-top: 0.9rem;
+            font-size: 0.9rem;
+            color: #6a737d;
+            line-height: 1.5;
+            font-style: italic;
+        }
+
+        /* Scroll-to-top button */
+        #scrollTopBtn {
+            position: fixed;
+            right: 28px;
+            bottom: 28px;
+            width: 46px;
+            height: 46px;
+            border: none;
+            border-radius: 50%;
+            background: #1a8917;
+            color: #fff;
+            font-size: 1.4rem;
+            line-height: 1;
+            cursor: pointer;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.25);
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(10px);
+            transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
+            z-index: 999;
+        }
+        #scrollTopBtn.show {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(0);
+        }
+        #scrollTopBtn:hover {
+            background: #156d12;
+        }
+        #scrollTopBtn:focus-visible {
+            outline: 2px solid #156d12;
+            outline-offset: 3px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            h1.title {
+                font-size: 2rem;
+            }
+            .container {
+                padding: 2rem 15px;
+            }
+            #scrollTopBtn {
+                right: 16px;
+                bottom: 16px;
+            }
+        }
+        /* Tab interface */
+        .tab-bar {
+            display: flex;
+            gap: 4px;
+            border-bottom: 2px solid var(--border-color);
+            margin: 2.5rem 0 0 0;
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: var(--bg-color, #fff);
+        }
+        .tab-btn {
+            appearance: none;
+            border: none;
+            background: none;
+            padding: 0.7rem 1.4rem;
+            font-size: 1rem;
+            font-weight: 600;
+            color: #6a737d;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+            transition: color 0.15s ease, border-color 0.15s ease;
+        }
+        .tab-btn:hover { color: #1a1a1a; }
+        .tab-btn.active {
+            color: #1a8917;
+            border-bottom-color: #1a8917;
+        }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        /* Full-config two-column layout */
+        .config-layout {
+            display: flex;
+            gap: 2rem;
+            align-items: flex-start;
+        }
+        .config-nav {
+            position: sticky;
+            top: 72px;
+            flex: 0 0 160px;
+            border-right: 1px solid var(--border-color);
+            padding-right: 1rem;
+        }
+        .config-nav a {
+            display: block;
+            padding: 0.35rem 0.5rem;
+            color: #6a737d;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 0.95rem;
+            font-weight: 600;
+        }
+        .config-nav a:hover {
+            background: #f0f7f0;
+            color: #1a8917;
+        }
+        .config-nav-group {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #9aa0a6;
+            margin: 1.2rem 0 0.3rem;
+            font-weight: 700;
+        }
+        .config-nav-group:first-child { margin-top: 0; }
+        .config-main { flex: 1; min-width: 0; }
+        .config-main section { scroll-margin-top: 20px; }
+        .config-main h3 { margin-top: 2rem; }
+        .config-main section:first-child h3 { margin-top: 0; }
+        .cfg-as {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #1a8917;
+            background: #eaf5ea;
+            padding: 2px 8px;
+            border-radius: 10px;
+            vertical-align: middle;
+            margin-left: 6px;
+        }
+        @media (max-width: 768px) {
+            .config-layout { flex-direction: column; }
+            .config-nav {
+                position: static;
+                flex-basis: auto;
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+                padding: 0 0 1rem 0;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 0.3rem;
+                width: 100%;
+            }
+            .config-nav-group { width: 100%; margin-top: 0.6rem; }
+        }
+
+        /* Guide two-column layout */
+        .guide-layout {
+            display: flex;
+            gap: 2rem;
+            align-items: flex-start;
+        }
+        .guide-nav {
+            position: sticky;
+            top: 72px;
+            flex: 0 0 210px;
+            border-right: 1px solid var(--border-color);
+            padding-right: 1rem;
+            max-height: calc(100vh - 92px);
+            overflow-y: auto;
+        }
+        .guide-nav-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: #24292e;
+            margin: 0 0 0.6rem;
+        }
+        .guide-nav a {
+            display: block;
+            padding: 0.3rem 0.5rem;
+            color: #6a737d;
+            text-decoration: none;
+            border-radius: 5px;
+            font-size: 0.9rem;
+            line-height: 1.3;
+            font-weight: 600;
+        }
+        .guide-nav a:hover {
+            background: #f0f7f0;
+            color: #1a8917;
+        }
+        .guide-nav-group {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #9aa0a6;
+            margin: 1.1rem 0 0.3rem;
+            font-weight: 700;
+        }
+        .guide-main { flex: 1; min-width: 0; }
+        .guide-main h2 { scroll-margin-top: 20px; }
+        .guide-main h2:first-child { margin-top: 0; }
+        @media (max-width: 768px) {
+            .guide-layout { flex-direction: column; }
+            .guide-nav {
+                position: static;
+                flex-basis: auto;
+                max-height: none;
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+                padding: 0 0 1rem 0;
+                width: 100%;
+            }
+        }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1 class="title">Deploying SONiC in a BGP EVPN Data Center Architecture</h1>
+        <p class="deck">Part 1: A general overview of SONiC and FRR, and a simple lab setup.</p>
+        <div class="meta">
+            <span>Part 1 of a series</span> &middot;
+            <span>SONiC VS 202511 &middot; FRR 10.4.1</span> &middot;
+            <span>~10 min read</span> &middot;
+            <span>Intermediate Difficulty</span>
+        </div>
+        <div class="meta">
+            <span>By <strong>Klaus Mucelli</strong>, CCIE DC No. 69110</span> &middot;
+            <span><a href="mailto:klausmucelli15@gmail.com">klausmucelli15@gmail.com</a></span>
+        </div>
+    </header>
+
+    <div class="tab-bar" role="tablist">
+        <button class="tab-btn active" data-tab="guide" role="tab">Guide</button>
+        <button class="tab-btn" data-tab="config" role="tab">Full Config</button>
+    </div>
+
+    <div id="tab-guide" class="tab-panel active">
+
+    <div class="guide-layout">
+    <nav class="guide-nav" aria-label="Guide contents">
+        <p class="guide-nav-title">Contents</p>
+        <p class="guide-nav-group">Concepts</p>
+        <a href="#intro">1. What is SONiC?</a>
+        <a href="#architecture">2. SONiC Architecture</a>
+        <a href="#frr">3. FRR Inside SONiC</a>
+        <a href="#evpn">4. VXLAN EVPN in 60 Seconds</a>
+        <a href="#topology">5. Topology &amp; Addressing</a>
+        <p class="guide-nav-group">Build</p>
+        <a href="#step-0">6. Step 0: Clean Slate</a>
+        <a href="#step-1">7. Step 1: Underlay</a>
+        <a href="#step-2">8. Step 2: Overlay</a>
+        <a href="#step-3">9. Step 3: Hosts &amp; Ping</a>
+        <p class="guide-nav-group">Operate</p>
+        <a href="#verification">10. Verification Cheat-Sheet</a>
+        <a href="#gotchas">11. Gotchas</a>
+        <a href="#wrap-up">12. Wrap-up &amp; Part 2</a>
+    </nav>
+
+    <div class="guide-main">
+
+    <h2 id="intro">1. What is SONiC?</h2>
+    <p><strong>SONiC</strong> (Software for Open Networking in the Cloud) is a free, open-source operating system for network switches. Microsoft built it to run the Azure data centers, then gave it to the Linux Foundation. Today it runs on switches from many vendors, Cisco included.</p>
+    <p>The core goal of this architecture is to decouple switch software from hardware. By running a single, standardized SONiC image with identical commands and scripts across multi-vendor switches, you eliminate dependency on proprietary CLIs, vendor jargon and complex licensing models.</p>
+    <p>If you come from NX-OS or IOS, three things will feel different:</p>
+    <ul>
+        <li><strong>It's just Linux.</strong> You log in to a normal Debian shell. The switch ports are regular Linux interfaces (<code>Ethernet0</code>, <code>Ethernet4</code>, ...), so tools like <code>ip</code> and <code>tcpdump</code> work as usual.</li>
+        <li><strong>Each feature runs in its own container.</strong> Routing, LLDP, port-channels and the chip driver each live in a separate Docker container. If one crashes, you restart just that one.</li>
+        <li><strong>Everything goes through a database.</strong> The containers don't talk to each other directly. They read and write tables in one shared Redis database, which holds all the config and state.</li>
+    </ul>
+    <p>In Part 1 we keep it simple. First a quick tour of the pieces, then we build the smallest fabric that still does real VXLAN EVPN: one spine, two leaves, and two hosts in the same VLAN.</p>
+
+    <h2 id="architecture">2. SONiC Architecture</h2>
+    <p>Here is what happens when you type a command, step by step, until it reaches the switch chip (the ASIC).</p>
+
+    <figure class="topo-figure">
+        <svg viewBox="0 0 760 330" role="img" aria-label="SONiC architecture: CLI writes CONFIG_DB, containers translate to APPL_DB and ASIC_DB, syncd programs the ASIC via SAI" xmlns="http://www.w3.org/2000/svg">
+            <defs><marker id="ar" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2f3b30"/></marker></defs>
+            <g font-family="system-ui, sans-serif" font-size="12" text-anchor="middle">
+                <rect x="20" y="20" width="150" height="44" rx="6" fill="#eaf5ea" stroke="#1a8917"/>
+                <text x="95" y="40" font-weight="700">CLI / config_db.json</text><text x="95" y="55" font-size="10.5">sudo config ...</text>
+                <rect x="20" y="130" width="150" height="44" rx="6" fill="#eaf5ea" stroke="#1a8917"/>
+                <text x="95" y="150" font-weight="700">vtysh (FRR)</text><text x="95" y="165" font-size="10.5">router bgp ...</text>
+
+                <rect x="230" y="20" width="510" height="200" rx="8" fill="#fff5e0" stroke="#d99f30"/>
+                <text x="485" y="40" font-weight="700" fill="#5a3d05">database container (Redis)</text>
+                <rect x="250" y="55" width="110" height="40" rx="5" fill="#fff" stroke="#d99f30"/><text x="305" y="80" font-weight="700">CONFIG_DB</text>
+                <rect x="430" y="55" width="110" height="40" rx="5" fill="#fff" stroke="#d99f30"/><text x="485" y="80" font-weight="700">APPL_DB</text>
+                <rect x="610" y="55" width="110" height="40" rx="5" fill="#fff" stroke="#d99f30"/><text x="665" y="80" font-weight="700">ASIC_DB</text>
+                <rect x="430" y="165" width="110" height="40" rx="5" fill="#fff" stroke="#d99f30"/><text x="485" y="190" font-weight="700">STATE_DB</text>
+
+                <rect x="250" y="120" width="110" height="34" rx="5" fill="#e8f0fb" stroke="#2f7fc4"/><text x="305" y="141">*mgrd (swss)</text>
+                <rect x="250" y="165" width="110" height="40" rx="5" fill="#e8f0fb" stroke="#2f7fc4"/><text x="305" y="183">bgp container</text><text x="305" y="197" font-size="10">zebra &#8594; fpmsyncd</text>
+                <rect x="610" y="120" width="110" height="34" rx="5" fill="#e8f0fb" stroke="#2f7fc4"/><text x="665" y="141">orchagent (swss)</text>
+
+                <rect x="560" y="250" width="160" height="34" rx="5" fill="#e8f0fb" stroke="#2f7fc4"/><text x="640" y="271">syncd + SAI</text>
+                <rect x="560" y="290" width="160" height="30" rx="5" fill="#d33d3d" stroke="#8f2020"/><text x="640" y="310" fill="#fff" font-weight="700">ASIC</text>
+            </g>
+            <g stroke="#2f3b30" stroke-width="1.5" fill="none" marker-end="url(#ar)">
+                <line x1="170" y1="42" x2="248" y2="72"/>
+                <line x1="170" y1="152" x2="248" y2="182"/>
+                <line x1="305" y1="95" x2="305" y2="118"/>
+                <line x1="360" y1="130" x2="428" y2="85"/>
+                <line x1="360" y1="185" x2="428" y2="90"/>
+                <line x1="540" y1="75" x2="608" y2="130"/>
+                <line x1="665" y1="120" x2="665" y2="98"/>
+            </g>
+            <path d="M720 75 H733 V267 H723" fill="none" stroke="#2f3b30" stroke-width="1.5" marker-end="url(#ar)"/>
+        </svg>
+        <figcaption>Read it left to right: CONFIG_DB holds what you asked for, APPL_DB holds what the apps worked out, ASIC_DB holds what the chip needs, and syncd writes it to the chip. Live status goes into STATE_DB.</figcaption>
+    </figure>
+
+    <p>Each SONiC feature runs in its own container. <code>show feature status</code> lists them, and <code>docker ps</code> shows which ones are running. This lab only really uses four of them: <strong>database</strong>, <strong>swss</strong>, <strong>syncd</strong> and <strong>bgp</strong>.</p>
+
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th style="width:26%">Component</th><th>What it does</th></tr></thead>
+            <tbody>
+                <tr><th colspan="2">Core</th></tr>
+                <tr><td><code>database</code></td><td>The Redis database. Holds all config and state. Everything else talks through it.</td></tr>
+                <tr><td><code>swss</code></td><td>Turns your config into Linux settings and chip instructions.</td></tr>
+                <tr><td><code>syncd</code></td><td>Programs the switch chip, using the vendor's SAI driver.</td></tr>
+                <tr><td><code>gbsyncd</code></td><td>Like syncd, but for extra "gearbox" chips some switches have.</td></tr>
+
+                <tr><th colspan="2">Protocols</th></tr>
+                <tr><td><code>bgp</code></td><td>FRR: BGP, static routes and EVPN.</td></tr>
+                <tr><td><code>teamd</code></td><td>Port-channels (LACP).</td></tr>
+                <tr><td><code>lldp</code></td><td>LLDP neighbor discovery.</td></tr>
+                <tr><td><code>radv</code></td><td>IPv6 router advertisements.</td></tr>
+                <tr><td><code>dhcp_relay</code></td><td>DHCP relay (off by default).</td></tr>
+
+                <tr><th colspan="2">Hardware</th></tr>
+                <tr><td><code>pmon</code></td><td>Fans, power supplies, temperatures and optics.</td></tr>
+
+                <tr><th colspan="2">Management</th></tr>
+                <tr><td><code>snmp</code>, <code>gnmi</code>, <code>mgmt-framework</code></td><td>SNMP, streaming telemetry and a REST API.</td></tr>
+                <tr><td><code>eventd</code>, <code>sysmgr</code></td><td>Event reporting and reboot handling.</td></tr>
+
+                <tr><th colspan="2">Optional (off by default)</th></tr>
+                <tr><td><code>macsec</code>, <code>nat</code>, <code>sflow</code>, <code>mux</code>, <code>otel</code></td><td>Turn on with <code>sudo config feature state &lt;name&gt; enabled</code>.</td></tr>
+
+                <tr><th colspan="2">On the host (not containers)</th></tr>
+                <tr><td><code>config</code> / <code>show</code></td><td>The SONiC CLI.</td></tr>
+                <tr><td><code>hostcfgd</code>, <code>caclmgrd</code>, <code>monit</code></td><td>Host settings, protection for the switch's own services, and health checks.</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p>Two things to remember day to day:</p>
+    <ul>
+        <li><code>sudo config ...</code> changes take effect right away, but they are lost on reboot unless you run <code>sudo config save</code>. It's like <code>copy run start</code>.</li>
+        <li><code>show ...</code> commands mostly read the database. If something looks off, you can look at the raw tables with <code>sonic-db-cli</code>.</li>
+    </ul>
+
+    <div class="callout">
+        <strong>About SONiC VS:</strong> this lab uses the <em>SONiC Virtual Switch</em> image in Cisco Modeling Labs (CML). It's the same SONiC, but there is no real chip, so Linux forwards the packets in software. Great for learning how things work, but don't judge speed or hardware features on it.
+    </div>
+
+    <h2 id="frr">3. FRR Inside SONiC</h2>
+    <p><strong>FRRouting (FRR)</strong> is the open-source routing software inside SONiC. It handles BGP, OSPF, BFD, EVPN and static routes, and it runs in the <code>bgp</code> container. You configure it from the <code>vtysh</code> shell, which looks and feels a lot like Cisco IOS: <code>configure terminal</code>, <code>router bgp</code>, <code>show bgp summary</code>.</p>
+    <p>FRR is made of a few small programs. The two that matter here:</p>
+    <ul>
+        <li><strong>bgpd</strong> talks BGP with the neighbors and picks the best routes.</li>
+        <li><strong>zebra</strong> takes those routes and installs them in Linux. From there, <code>fpmsyncd</code> copies them into the SONiC database so they reach the chip. For EVPN, zebra also watches the VXLAN interfaces SONiC creates, and tells bgpd which VNIs and MAC addresses exist on the switch.</li>
+    </ul>
+    <p>One setting decides who "owns" the FRR config: <code>docker_routing_config_mode</code> (under <code>DEVICE_METADATA</code>).</p>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th style="width:24%">Mode</th><th>Who owns the FRR config?</th></tr></thead>
+            <tbody>
+                <tr><td><code>separated</code> (default)</td><td>SONiC does. Every time the BGP container starts, SONiC builds the FRR config from its own database (BGP neighbors, AS number, loopback). Anything you type in vtysh lasts only until the next restart.</td></tr>
+                <tr><td><code>split</code></td><td>You do. Configure FRR in <code>vtysh</code> and save with <code>write memory</code>. SONiC still takes care of ports, VLANs and VXLAN.</td></tr>
+                <tr><td><code>unified</code> / <code>split-unified</code></td><td>Variations on the above that keep FRR config in a single <code>frr.conf</code> file.</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p>In this part we stick with the default, <strong><code>separated</code></strong>, because it's how SONiC works out of the box. The BGP underlay goes into SONiC's database, and SONiC writes the FRR config for us. The only thing we add by hand in <code>vtysh</code> is the EVPN part. We'll try the other modes later in this series.</p>
+
+    <h2 id="evpn">4. VXLAN EVPN in 60 Seconds</h2>
+    <ul>
+        <li><strong>VXLAN</strong> puts an Ethernet frame inside a UDP packet (port 4789). That lets a VLAN stretch across a routed network. Each stretched segment gets a number called a <strong>VNI</strong>, much like a VLAN ID but with room for 16 million of them.</li>
+        <li>A <strong>VTEP</strong> (VXLAN Tunnel End Point) is the switch that wraps and unwraps those packets. Here each leaf is a VTEP, using its Loopback0 IP as the tunnel address.</li>
+        <li><strong>The underlay</strong> is the plain routed network underneath. Its only job is to make every leaf's loopback reachable. We use eBGP, with a different AS number on each switch.</li>
+        <li><strong>The overlay</strong> is the VXLAN traffic riding on top. <strong>BGP EVPN</strong> tells every leaf where things are. For a simple Layer 2 setup, two route types do all the work:
+            <ul>
+                <li><strong>Type-3</strong>: "I'm leaf 10.0.0.11 and I have VNI 10010." Each leaf uses these to know where to send broadcasts, like ARP.</li>
+                <li><strong>Type-2</strong>: "MAC 52:54:00:dc:d9:bf is behind leaf 10.0.0.11 in VNI 10010." So leaves know where each MAC is without flooding to find out.</li>
+            </ul>
+        </li>
+        <li>The <strong>spine</strong> is not a VTEP. It routes the underlay and passes EVPN routes between the leaves without changing them.</li>
+    </ul>
+
+    <h2 id="topology">5. Topology &amp; Addressing</h2>
+    <p>The lab has three SONiC switches and two small Alpine Linux hosts in CML. host-a and host-b are in the same subnet and the same VLAN (10). VLAN 10 is carried over VXLAN as VNI 10010.</p>
+
+    <figure class="topo-figure">
+        <svg viewBox="0 0 700 400" role="img" aria-label="Leaf-spine-leaf topology: spine1 AS 65100, leaf1 AS 65101, leaf2 AS 65102, host-a on leaf1, host-b on leaf2" xmlns="http://www.w3.org/2000/svg">
+            <rect x="8" y="8" width="684" height="384" rx="6" fill="#f6fbf6" stroke="#cfe6cf"/>
+            <rect x="60" y="292" width="580" height="88" rx="8" fill="none" stroke="#2f7fc4" stroke-dasharray="6 4" stroke-width="1.5"/>
+            <text x="350" y="372" text-anchor="middle" font-size="11" fill="#1c4f7d" font-weight="700">VLAN 10 / L2VNI 10010 &#8211; 192.168.10.0/24</text>
+            <g stroke="#2f3b30" stroke-width="1.6">
+                <line x1="350" y1="78" x2="170" y2="178"/>
+                <line x1="350" y1="78" x2="530" y2="178"/>
+                <line x1="150" y1="210" x2="150" y2="305"/>
+                <line x1="550" y1="210" x2="550" y2="305"/>
+            </g>
+            <path d="M170 196 Q350 140 530 196" fill="none" stroke="#1a8917" stroke-width="2" stroke-dasharray="7 5"/>
+            <text x="350" y="160" text-anchor="middle" font-size="10.5" fill="#1a8917" font-weight="700">VXLAN tunnel (VNI 10010)</text>
+            <g font-size="9" fill="#1b241c" font-family="monospace">
+                <text x="300" y="98">Eth0 .0</text><text x="370" y="98">Eth4 .2</text>
+                <text x="178" y="174">Eth0 .1</text><text x="470" y="174">Eth0 .3</text>
+                <text x="158" y="232">Eth4</text><text x="558" y="232">Eth4</text>
+                <text x="158" y="300">eth0</text><text x="558" y="300">eth0</text>
+                <text x="215" y="125">10.1.1.0/31</text><text x="430" y="125">10.1.1.2/31</text>
+            </g>
+            <g font-size="11" font-weight="700" fill="#0d2114" text-anchor="middle">
+                <rect x="310" y="40" width="80" height="38" rx="5" fill="#fff" stroke="#2f3b30" stroke-width="1.4"/>
+                <text x="350" y="57">spine1</text><text x="350" y="71" font-size="9" font-weight="400">AS 65100 &#183; 10.0.0.1</text>
+                <rect x="110" y="178" width="80" height="38" rx="5" fill="#fff" stroke="#2f3b30" stroke-width="1.4"/>
+                <text x="150" y="195">leaf1</text><text x="150" y="209" font-size="9" font-weight="400">AS 65101 &#183; 10.0.0.11</text>
+                <rect x="510" y="178" width="80" height="38" rx="5" fill="#fff" stroke="#2f3b30" stroke-width="1.4"/>
+                <text x="550" y="195">leaf2</text><text x="550" y="209" font-size="9" font-weight="400">AS 65102 &#183; 10.0.0.12</text>
+            </g>
+            <g font-size="10" font-weight="700" fill="#fff" text-anchor="middle">
+                <rect x="105" y="305" width="90" height="38" rx="4" fill="#2f7fc4" stroke="#1c4f7d"/>
+                <text x="150" y="321">host-a</text><text x="150" y="335" font-weight="400">192.168.10.11</text>
+                <rect x="505" y="305" width="90" height="38" rx="4" fill="#2f7fc4" stroke="#1c4f7d"/>
+                <text x="550" y="321">host-b</text><text x="550" y="335" font-weight="400">192.168.10.12</text>
+            </g>
+        </svg>
+        <figcaption>eBGP runs over the /31 links between spine and leaves, and the same BGP sessions carry EVPN. The green dashed line is the VXLAN tunnel that carries VLAN 10 between the two leaves.</figcaption>
+    </figure>
+
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Node</th><th>Role</th><th>BGP AS</th><th>Loopback0 (RID / VTEP)</th><th>Fabric link</th></tr></thead>
+            <tbody>
+                <tr><td>spine1</td><td>Underlay + EVPN relay</td><td>65100</td><td>10.0.0.1/32</td><td>Eth0 10.1.1.0/31, Eth4 10.1.1.2/31</td></tr>
+                <tr><td>leaf1</td><td>VTEP</td><td>65101</td><td>10.0.0.11/32</td><td>Eth0 10.1.1.1/31</td></tr>
+                <tr><td>leaf2</td><td>VTEP</td><td>65102</td><td>10.0.0.12/32</td><td>Eth0 10.1.1.3/31</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>Host</th><th>Leaf / Port</th><th>VLAN</th><th>L2VNI</th><th>IP</th></tr></thead>
+            <tbody>
+                <tr><td>host-a</td><td>leaf1 Ethernet4 (untagged)</td><td>10</td><td>10010</td><td>192.168.10.11/24</td></tr>
+                <tr><td>host-b</td><td>leaf2 Ethernet4 (untagged)</td><td>10</td><td>10010</td><td>192.168.10.12/24</td></tr>
+            </tbody>
+        </table>
+    </div>
+    <hr>
+
+    <h2 id="step-0">6. Step 0: Clean Slate</h2>
+    <p>Out of the box, the SONiC VS image comes with a demo config: an IP on every port and 32 BGP neighbors. We don't want any of that. The script below removes it and sets two things: the hostname and the switch's BGP AS number (<code>bgp_asn</code>).</p>
+    <p>Log in with the default <code>admin</code> / <code>YourPaSsWoRd</code> and run it on <strong>every switch</strong>. Change the hostname and AS number each time (spine1 65100, leaf1 65101, leaf2 65102).</p>
+
+    <div class="code-block-wrapper">
+        <button class="copy-btn">Copy</button>
+        <pre><code># remove the demo tables from the startup config, then reload
+sudo python3 - &lt;&lt;'EOF'
+import json
+p = '/etc/sonic/config_db.json'
+c = json.load(open(p))
+for t in ('BGP_NEIGHBOR', 'BGP_PEER_RANGE', 'INTERFACE', 'LOOPBACK_INTERFACE', 'DEVICE_NEIGHBOR',
+          'DEVICE_NEIGHBOR_METADATA', 'PORTCHANNEL', 'PORTCHANNEL_MEMBER', 'PORTCHANNEL_INTERFACE',
+          'VLAN', 'VLAN_MEMBER', 'VLAN_INTERFACE', 'ACL_TABLE', 'ACL_RULE'):
+    c.pop(t, None)
+c['DEVICE_METADATA']['localhost'].update(hostname='leaf1', bgp_asn='65101')
+json.dump(c, open(p, 'w'), indent=4)
+EOF
+sudo config reload -y</code></pre>
+    </div>
+
+    <p>When the reload finishes, <code>show ip interfaces</code> should only list <code>lo</code> and <code>docker0</code>. FRR is clean too: SONiC rebuilt its config from the database, so it now has just <code>router bgp 65101</code> and no neighbors.</p>
+
+    <h2 id="step-1">7. Step 1: Underlay</h2>
+    <p>The underlay has one job: every switch must be able to reach every other switch's loopback. Everything here goes into SONiC's database, and SONiC writes the FRR config for us. There are three parts:</p>
+    <ol>
+        <li>a loopback and the link IPs, with <code>config</code> commands,</li>
+        <li>the BGP neighbors, loaded from a small JSON file with <code>config load</code> (SONiC has no <code>config bgp add neighbor</code> command),</li>
+        <li>a restart of the BGP container, so FRR picks up the new loopback.</li>
+    </ol>
+
+    <h3>spine1</h3>
+    <div class="code-block-wrapper">
+        <button class="copy-btn">Copy</button>
+        <pre><code># ---- loopback and fabric links ----
+sudo config loopback add Loopback0
+sudo config interface ip add Loopback0 10.0.0.1/32
+sudo config interface ip add Ethernet0 10.1.1.0/31
+sudo config interface ip add Ethernet4 10.1.1.2/31
+
+# ---- BGP neighbors ----
+cat &gt; /tmp/bgp.json &lt;&lt;'EOF'
+{
+    "BGP_NEIGHBOR": {
+        "10.1.1.1": { "asn": "65101", "name": "leaf1", "local_addr": "10.1.1.0", "admin_status": "up" },
+        "10.1.1.3": { "asn": "65102", "name": "leaf2", "local_addr": "10.1.1.2", "admin_status": "up" }
+    }
+}
+EOF
+sudo config load -y /tmp/bgp.json
+
+# ---- save, then restart BGP so it uses the new loopback ----
+sudo config save -y
+sudo systemctl restart bgp</code></pre>
+    </div>
+
+    <h3>leaf1</h3>
+    <div class="code-block-wrapper">
+        <button class="copy-btn">Copy</button>
+        <pre><code># ---- loopback and uplink ----
+sudo config loopback add Loopback0
+sudo config interface ip add Loopback0 10.0.0.11/32
+sudo config interface ip add Ethernet0 10.1.1.1/31
+
+# ---- BGP neighbor ----
+cat &gt; /tmp/bgp.json &lt;&lt;'EOF'
+{
+    "BGP_NEIGHBOR": {
+        "10.1.1.0": { "asn": "65100", "name": "spine1", "local_addr": "10.1.1.1", "admin_status": "up" }
+    }
+}
+EOF
+sudo config load -y /tmp/bgp.json
+
+# ---- save, then restart BGP so it uses the new loopback ----
+sudo config save -y
+sudo systemctl restart bgp</code></pre>
+    </div>
+
+    <div class="callout">
+        <strong>leaf2 delta:</strong> Loopback0 10.0.0.12/32, Ethernet0 10.1.1.3/31, and the neighbor <code>"10.1.1.2": { "asn": "65100", "name": "spine1", "local_addr": "10.1.1.3", "admin_status": "up" }</code>.
+    </div>
+
+    <p><strong>Why a JSON file?</strong> The <code>config</code> command can remove, shut down and start up BGP neighbors, but it can't add them. <code>config load</code> merges the JSON into SONiC's database (it adds to what's there and doesn't replace it). SONiC notices the new neighbor within seconds and adds it to FRR, and <code>config save</code> makes it permanent.</p>
+    <p><strong>Why restart BGP?</strong> SONiC only writes the full FRR config when the BGP container starts. New neighbors are added on the fly, but the loopback isn't. Without the restart, the loopback isn't advertised and the BGP router-id ends up as <code>240.127.1.1</code> (the docker0 IP) on every switch. After the restart, SONiC picks up Loopback0 and adds <code>network 10.0.0.11/32</code> and the right router-id.</p>
+    <p>Curious what SONiC generated? Run <code>vtysh -c 'show running-config'</code>. You'll see the neighbor, a peer-group called <code>PEER_V4</code>, some default route-maps, and lines like <code>no bgp ebgp-requires-policy</code> that you'd normally have to type yourself.</p>
+    <p>Before moving on, check leaf1. It should have a BGP route (<code>B</code>) to each of the other two loopbacks:</p>
+    <div class="code-block-wrapper">
+        <pre><code>admin@leaf1:~$ show ip route
+B>*10.0.0.1/32 [20/0] via 10.1.1.0, Ethernet0, 00:00:39
+C>*10.0.0.11/32 is directly connected, Loopback0, 00:00:45
+B>*10.0.0.12/32 [20/0] via 10.1.1.0, Ethernet0, 00:00:39
+C>*10.1.1.0/31 is directly connected, Ethernet0, 00:00:45</code></pre>
+    </div>
+
+    <h2 id="step-2">8. Step 2: Overlay</h2>
+    <p>Now the VXLAN part. On each leaf we:</p>
+    <ol>
+        <li>create VLAN 10 and put the host port in it (untagged),</li>
+        <li>create a VTEP that uses the loopback IP,</li>
+        <li>tell SONiC that EVPN controls this VTEP,</li>
+        <li>map VLAN 10 to VNI 10010,</li>
+        <li>turn on EVPN in FRR.</li>
+    </ol>
+
+    <h3>leaf1 (and leaf2: identical except the VTEP IP 10.0.0.12 and AS 65102)</h3>
+    <p>Paste the SONiC block into the normal Linux shell. For the FRR block, type <code>sudo vtysh</code> to open the FRR shell, then paste it there just like on an IOS box.</p>
+    <div class="code-block-wrapper">
+        <button class="copy-btn">Copy</button>
+        <pre><code># ---- SONiC: VLAN, VTEP, EVPN NVO, VLAN-to-VNI map ----
+sudo config vlan add 10
+# creates VLAN 10 on the switch
+sudo config vlan member add -u 10 Ethernet4
+# puts the host port (Ethernet4) in VLAN 10, untagged (-u), like an access port
+sudo config vxlan add vtep 10.0.0.11
+# creates the VTEP; VXLAN tunnels will start from this loopback IP
+sudo config vxlan evpn_nvo add nvo vtep
+# hands the VTEP to EVPN: remote leaves and MACs are learned through BGP
+sudo config vxlan map add vtep 10 10010
+# maps VLAN 10 to VNI 10010 (SONiC creates Linux interface vtep-10)
+sudo config save -y
+# saves everything to /etc/sonic/config_db.json so it survives a reboot</code></pre>
+    </div>
+    <div class="code-block-wrapper">
+        <button class="copy-btn">Copy</button>
+        <pre><code>! ---- FRR (sudo vtysh) ----
+configure terminal
+router bgp 65101
+ address-family l2vpn evpn
+  neighbor 10.1.1.0 activate
+  advertise-all-vni
+ exit-address-family
+end</code></pre>
+    </div>
+
+    <p>On the FRR side, <code>neighbor ... activate</code> turns on EVPN toward the spine, and <code>advertise-all-vni</code> tells FRR to advertise every VNI on this leaf (Type-3) and every MAC learned in it (Type-2).</p>
+
+    <h3>spine1</h3>
+    <p>The spine only needs EVPN turned on toward both leaves. No VLANs, no VTEP, no <code>advertise-all-vni</code>. It just passes the routes along.</p>
+    <div class="code-block-wrapper">
+        <button class="copy-btn">Copy</button>
+        <pre><code>! ---- FRR (sudo vtysh) ----
+configure terminal
+router bgp 65100
+ address-family l2vpn evpn
+  neighbor 10.1.1.1 activate
+  neighbor 10.1.1.3 activate
+ exit-address-family
+end</code></pre>
+    </div>
+
+    <div class="callout warning">
+        <strong>Heads-up: the EVPN lines don't survive a reboot</strong>
+        Why do the EVPN lines go in through vtysh? SONiC's database (and so separated mode) has no place for them. Since SONiC rebuilds FRR from the database at every start, these lines are lost after a reboot or <code>config reload</code>. Everything else (IPs, neighbors, VLAN, VXLAN) stays. We tested it: after a reload, leaf2 still had its VLAN-to-VNI map, but EVPN was gone until we pasted the lines again. That's fine for a first lab. Making EVPN survive a reboot is exactly what the other config modes are for, and we'll cover them later in this series.
+    </div>
+
+    <h2 id="step-3">9. Step 3: Hosts &amp; Ping</h2>
+    <p>The hosts are plain Alpine Linux boxes with one IP on <code>eth0</code>. They're in the same subnet, so no gateway is needed. In CML you can paste these lines into each host's configuration so they're applied at every boot:</p>
+    <div class="code-block-wrapper">
+        <button class="copy-btn">Copy</button>
+        <pre><code># host-a (host-b: 192.168.10.12)
+ip link set eth0 up
+ip addr add 192.168.10.11/24 dev eth0</code></pre>
+    </div>
+    <p>The moment of truth:</p>
+    <div class="code-block-wrapper">
+        <pre><code>host-a:~$ ping -c 5 192.168.10.12
+PING 192.168.10.12 (192.168.10.12): 56 data bytes
+64 bytes from 192.168.10.12: seq=0 ttl=42 time=8.224 ms
+64 bytes from 192.168.10.12: seq=1 ttl=42 time=5.235 ms
+64 bytes from 192.168.10.12: seq=2 ttl=42 time=4.454 ms
+64 bytes from 192.168.10.12: seq=3 ttl=42 time=3.990 ms
+64 bytes from 192.168.10.12: seq=4 ttl=42 time=4.675 ms
+--- 192.168.10.12 ping statistics ---
+5 packets transmitted, 5 packets received, 0% packet loss</code></pre>
+    </div>
+    <p>What happened behind the scenes:</p>
+    <ol>
+        <li>host-a sent an ARP broadcast asking "who has 192.168.10.12?".</li>
+        <li>leaf1 knew from leaf2's Type-3 route that leaf2 also has VNI 10010, so it sent the broadcast to leaf2 inside a VXLAN packet.</li>
+        <li>host-b answered, and the reply came back as a normal VXLAN packet.</li>
+        <li>Both leaves now advertise their host's MAC as a Type-2 route, so from here on each leaf knows exactly where to send traffic.</li>
+    </ol>
+
+    <hr>
+
+    <h2 id="verification">10. Verification Cheat-Sheet</h2>
+    <p>Check from the bottom up: underlay first, then the EVPN session, then the VXLAN tunnels, and finally the MAC tables. All outputs below are from the running lab.</p>
+
+    <div class="callout">
+        <strong>Tip:</strong> the outputs below use <code>vtysh -c '...'</code> to run one FRR command straight from the Linux shell. You can just as well type <code>sudo vtysh</code> to open the FRR shell and run the commands normally there (<code>show bgp l2vpn evpn summary</code>, <code>show evpn vni</code>, ...), with tab completion and <code>?</code> help, just like on Cisco IOS. Type <code>exit</code> to get back to the Linux shell.
+    </div>
+
+    <style>
+        .vrfy { margin: 2rem 0; border: 1px solid var(--code-border); border-radius: 6px; overflow: hidden; }
+        .vrfy-hint { font-size: 0.85rem; color: #6a737d; padding: 0.7rem 1rem; background: #f0f7f0; border-bottom: 1px solid var(--code-border); }
+        .vrfy-hint strong { color: #1a8917; }
+        .vrfy-group { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: #9aa0a6; font-weight: 700; padding: 0.9rem 1rem 0.3rem; background: #fafafa; }
+        .vrfy-cmd { display: flex; align-items: center; gap: 0.5rem; width: 100%; text-align: left; border: none; background: #fff; border-top: 1px solid var(--border-color); padding: 0.6rem 1rem; cursor: pointer; font-family: var(--mono-font); font-size: 0.85rem; color: #24292e; transition: background 0.12s ease; }
+        .vrfy-group + .vrfy-cmd { border-top: none; }
+        .vrfy-cmd:hover { background: #f6f8fa; }
+        .vrfy-cmd .prompt { color: #1a8917; font-weight: 700; }
+        .vrfy-cmd .caret { margin-left: auto; color: #9aa0a6; font-size: 0.75rem; transition: transform 0.15s ease; flex: 0 0 auto; }
+        .vrfy-cmd.open .caret { transform: rotate(90deg); }
+        .vrfy-cmd .badge { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 700; padding: 1px 7px; border-radius: 10px; background: #eaf5ea; color: #1a8917; flex: 0 0 auto; }
+        .vrfy-out { display: none; border-top: 1px solid var(--border-color); background: #f6f8fa; }
+        .vrfy-out.open { display: block; }
+        .vrfy-explain { padding: 0.9rem 1rem; font-size: 0.92rem; line-height: 1.55; color: #333; background: #fffbf0; border-bottom: 1px solid #f0e6c8; }
+        .vrfy-explain strong { color: #b97500; }
+        .vrfy-out pre { border: none; border-radius: 0; margin: 0; background: #f6f8fa; font-size: 0.78rem; line-height: 1.45; }
+    </style>
+    <div class="vrfy">
+        <div class="vrfy-hint"><strong>Interactive:</strong> click any command to reveal its live output and what to look for.</div>
+
+        <div class="vrfy-group">Underlay</div>
+
+        <button class="vrfy-cmd"><span class="prompt">spine1$</span> show ip bgp summary <span class="badge">output</span><span class="caret">&#9654;</span></button>
+        <div class="vrfy-out"><div class="vrfy-explain"><strong>What to look for:</strong> both leaves are up and each sends one route (its loopback). The router-id must be the loopback (10.0.0.1), not <code>240.127.1.1</code>. The <code>NeighborName</code> column comes from the <code>name</code> field in our JSON.</div><pre><code>admin@spine1:~$ show ip bgp summary
+BGP router identifier 10.0.0.1, local AS number 65100 vrf-id 0
+Neighbhor      V     AS    MsgRcvd    MsgSent    TblVer    InQ    OutQ  Up/Down      State/PfxRcd  NeighborName
+-----------  ---  -----  ---------  ---------  --------  -----  ------  ---------  --------------  --------------
+10.1.1.1       4  65101         37         37        15      0       0  00:04:21                1  leaf1
+10.1.1.3       4  65102         51         48        15      0       0  00:01:08                1  leaf2
+Total number of neighbors 2</code></pre></div>
+
+        <div class="vrfy-group">Overlay control plane</div>
+
+        <button class="vrfy-cmd"><span class="prompt">spine1$</span> vtysh -c 'show bgp l2vpn evpn summary' <span class="badge">output</span><span class="caret">&#9654;</span></button>
+        <div class="vrfy-out"><div class="vrfy-explain"><strong>What to look for:</strong> EVPN is up to both leaves. SONiC's <code>show</code> commands don't cover EVPN, so use <code>vtysh</code> for anything EVPN-related. If this is empty after a reboot, paste the EVPN lines from Step 2 again.</div><pre><code>admin@spine1:~$ vtysh -c 'show bgp l2vpn evpn summary'
+BGP router identifier 10.0.0.1, local AS number 65100 VRF default vrf-id 0
+Neighbor        V         AS   MsgRcvd   MsgSent   TblVer  InQ OutQ  Up/Down State/PfxRcd   PfxSnt Desc
+10.1.1.1        4      65101        37        37        7    0    0 00:04:21            2        5 leaf1
+10.1.1.3        4      65102        51        48        7    0    0 00:01:08            3        5 leaf2</code></pre></div>
+
+        <button class="vrfy-cmd"><span class="prompt">leaf1$</span> vtysh -c 'show bgp l2vpn evpn route' <span class="badge">output</span><span class="caret">&#9654;</span></button>
+        <div class="vrfy-out"><div class="vrfy-explain"><strong>What to look for:</strong> leaf1's own routes (weight 32768), plus leaf2's routes that came through the spine (path <code>65100 65102</code>). The next hop is still <strong>10.0.0.12</strong>, leaf2's tunnel IP, which shows the spine passed the routes along unchanged. <code>RT:65102:10010</code> is the route target, created automatically. <code>ET:8</code> means the routes are for VXLAN.</div><pre><code>admin@leaf1:~$ vtysh -c 'show bgp l2vpn evpn route'
+   Network          Next Hop            Metric LocPrf Weight Path
+Route Distinguisher: 10.0.0.11:2
+ *>  [2]:[0]:[48]:[52:54:00:dc:d9:bf]
+                    10.0.0.11                          32768 i
+                    ET:8 RT:65101:10010
+ *>  [3]:[0]:[32]:[10.0.0.11]
+                    10.0.0.11                          32768 i
+                    ET:8 RT:65101:10010
+Route Distinguisher: 10.0.0.12:2
+ *>  [2]:[0]:[48]:[52:54:00:ab:18:93]
+                    10.0.0.12                              0 65100 65102 i
+                    RT:65102:10010 ET:8
+ *>  [2]:[0]:[48]:[52:54:00:ab:18:93]:[128]:[fe80::5054:ff:feab:1893]
+                    10.0.0.12                              0 65100 65102 i
+                    RT:65102:10010 ET:8
+ *>  [3]:[0]:[32]:[10.0.0.12]
+                    10.0.0.12                              0 65100 65102 i
+                    RT:65102:10010 ET:8
+Displayed 5 prefixes (5 paths)</code></pre></div>
+
+        <button class="vrfy-cmd"><span class="prompt">leaf1$</span> vtysh -c 'show evpn vni 10010' <span class="badge">output</span><span class="caret">&#9654;</span></button>
+        <div class="vrfy-out"><div class="vrfy-explain"><strong>What to look for:</strong> FRR sees the VNI, linked to VLAN 10 and the Linux interface <code>vtep-10</code>. leaf2 (10.0.0.12) is in the list of remote VTEPs. <code>HER</code> means broadcasts are copied and sent to each remote leaf one by one.</div><pre><code>admin@leaf1:~$ vtysh -c 'show evpn vni 10010'
+VNI: 10010
+ Type: L2
+ Vlan: 10
+ Bridge: Bridge
+ Tenant VRF: default
+ VxLAN interface: vtep-10
+ SVI interface: Vlan10
+ Local VTEP IP: 10.0.0.11
+ Mcast group: 0.0.0.0
+ Remote VTEPs for this VNI:
+  10.0.0.12 flood: HER
+ Number of MACs (local and remote) known for this VNI: 2</code></pre></div>
+
+        <div class="vrfy-group">SONiC data plane view</div>
+
+        <button class="vrfy-cmd"><span class="prompt">leaf1$</span> show vxlan tunnel / show vxlan vlanvnimap <span class="badge">output</span><span class="caret">&#9654;</span></button>
+        <div class="vrfy-out"><div class="vrfy-explain"><strong>What to look for:</strong> the VTEP uses the right source IP, and VLAN 10 is mapped to VNI 10010.</div><pre><code>admin@leaf1:~$ show vxlan tunnel
+vxlan tunnel name    source ip    destination ip    tunnel map name    tunnel map mapping(vni -> vlan)
+-------------------  -----------  ----------------  -----------------  ---------------------------------
+vtep                 10.0.0.11                      map_10010_Vlan10   10010 -> Vlan10
+
+admin@leaf1:~$ show vxlan vlanvnimap
++--------+-------+
+| VLAN   |   VNI |
++========+=======+
+| Vlan10 | 10010 |
++--------+-------+</code></pre></div>
+
+        <button class="vrfy-cmd"><span class="prompt">leaf1$</span> show vxlan remotevtep <span class="badge">output</span><span class="caret">&#9654;</span></button>
+        <div class="vrfy-out"><div class="vrfy-explain"><strong>What to look for:</strong> a tunnel to 10.0.0.12 created by <code>EVPN</code>, meaning it was built from leaf2's Type-3 route. Don't worry about <code>oper_down</code>: it's a display bug on SONiC VS, and traffic flows fine.</div><pre><code>admin@leaf1:~$ show vxlan remotevtep
++-----------+-----------+-------------------+--------------+
+| SIP       | DIP       | Creation Source   | OperStatus   |
++===========+===========+===================+==============+
+| 10.0.0.11 | 10.0.0.12 | EVPN              | oper_down    |
++-----------+-----------+-------------------+--------------+</code></pre></div>
+
+        <button class="vrfy-cmd"><span class="prompt">leaf1$</span> show mac / show vxlan remotemac all <span class="badge">output</span><span class="caret">&#9654;</span></button>
+        <div class="vrfy-out"><div class="vrfy-explain"><strong>What to look for:</strong> host-a's MAC is learned on Ethernet4 (the local port). host-b's MAC shows up behind leaf2 (10.0.0.12). leaf1 learned it from a Type-2 route, not from traffic.</div><pre><code>admin@leaf1:~$ show mac
+  No.    Vlan  MacAddress         Port       Type
+-----  ------  -----------------  ---------  -------
+    1      10  52:54:00:DC:D9:BF  Ethernet4  Dynamic
+
+admin@leaf1:~$ show vxlan remotemac all
++--------+-------------------+--------------+-------+---------+
+| VLAN   | MAC               | RemoteVTEP   |   VNI | Type    |
++========+===================+==============+=======+=========+
+| Vlan10 | 52:54:00:ab:18:93 | 10.0.0.12    | 10010 | dynamic |
++--------+-------------------+--------------+-------+---------+</code></pre></div>
+    </div>
+
+    <h2 id="gotchas">11. Gotchas</h2>
+    <div class="table-wrapper tshoot-table">
+        <table>
+            <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
+            <tbody>
+                <tr><td>BGP is up, but the loopback isn't advertised and the router-id is <code>240.127.1.1</code></td><td>The loopback was added after the BGP container started, and SONiC only writes the full FRR config at startup.</td><td><code>sudo systemctl restart bgp</code></td></tr>
+                <tr><td>EVPN is gone after a reboot or <code>config reload</code></td><td>In <code>separated</code> mode, SONiC rebuilds FRR from its database, which has no place for EVPN.</td><td>Paste the EVPN lines from Step 2 again. A lasting fix comes later in the series.</td></tr>
+                <tr><td><code>config bgp add</code> doesn't exist</td><td>The SONiC CLI can remove, shut down and start up BGP neighbors, but it can't add them.</td><td>Put the neighbors in a JSON file and load it with <code>sudo config load</code></td></tr>
+                <tr><td><code>show vxlan remotevtep</code> says <code>oper_down</code></td><td>Display bug on SONiC VS</td><td>Ignore it. Trust the ping and <code>show evpn vni</code></td></tr>
+                <tr><td>Ping shows TTL 42 instead of 64</td><td>A side effect of SONiC VS forwarding in software. The frame is only switched, so the TTL shouldn't change.</td><td>Nothing to fix in the lab</td></tr>
+                <tr><td>The prompt still says <code>admin@sonic</code></td><td>A new hostname only shows after you log in again.</td><td>Log out and back in</td></tr>
+            </tbody>
+        </table>
+    </div>
+
+    <h2 id="wrap-up">12. Wrap-up &amp; Part 2</h2>
+    <p>That's it: a handful of SONiC commands, a few lines of JSON and four lines of FRR per leaf, and we have a working VXLAN EVPN fabric. To recap:</p>
+    <ul>
+        <li>eBGP makes the loopbacks reachable (underlay). SONiC built that BGP config for us from its database.</li>
+        <li>The same BGP sessions carry EVPN (overlay), which we added by hand in vtysh.</li>
+        <li>Type-3 routes tell each leaf where to send broadcasts.</li>
+        <li>Type-2 routes tell each leaf where every MAC lives.</li>
+    </ul>
+    <p>We also saw how SONiC works: you type a command, it lands in the database, SONiC sets up Linux and the chip, and FRR handles the routing on top.</p>
+    <p><strong>Coming next in the series:</strong> routing between subnets in the overlay (VRFs, L3VNI, an anycast gateway on every leaf and Type-5 routes), the other FRR config modes, so EVPN survives a reboot, and a look under the hood at the Linux bridge, the VXLAN interfaces and the database tables behind each command.</p>
+
+    </div><!-- /guide-main -->
+    </div><!-- /guide-layout -->
+    </div><!-- /tab-guide -->
+
+    <div id="tab-config" class="tab-panel">
+    <div class="config-layout">
+        <nav class="config-nav" aria-label="Device configs">
+            <p class="config-nav-group">Spine</p>
+            <a href="#cfg-spine1">spine1</a>
+            <p class="config-nav-group">Leaves</p>
+            <a href="#cfg-leaf1">leaf1</a>
+            <a href="#cfg-leaf2">leaf2</a>
+            <p class="config-nav-group">Hosts</p>
+            <a href="#cfg-hosts">host-a / host-b</a>
+        </nav>
+        <div class="config-main">
+            <p>Run <a href="#step-0" onclick="document.querySelector('[data-tab=guide]').click()">Step 0</a> on each switch first (with its own hostname and AS number). Then paste the SONiC block into the shell and the FRR block into <code>sudo vtysh</code>. Remember: the FRR (EVPN) block has to be pasted again after every reboot or <code>config reload</code>.</p>
+            <section id="cfg-spine1">
+                <h3>spine1 <span class="cfg-as">AS 65100</span></h3>
+                <div class="code-block-wrapper">
+                    <button class="copy-btn">Copy</button>
+                    <pre><code># ---- SONiC ----
+sudo config loopback add Loopback0
+sudo config interface ip add Loopback0 10.0.0.1/32
+sudo config interface ip add Ethernet0 10.1.1.0/31
+sudo config interface ip add Ethernet4 10.1.1.2/31
+cat &gt; /tmp/bgp.json &lt;&lt;'EOF'
+{
+    "BGP_NEIGHBOR": {
+        "10.1.1.1": { "asn": "65101", "name": "leaf1", "local_addr": "10.1.1.0", "admin_status": "up" },
+        "10.1.1.3": { "asn": "65102", "name": "leaf2", "local_addr": "10.1.1.2", "admin_status": "up" }
+    }
+}
+EOF
+sudo config load -y /tmp/bgp.json
+sudo config save -y
+sudo systemctl restart bgp</code></pre>
+                </div>
+                <div class="code-block-wrapper">
+                    <button class="copy-btn">Copy</button>
+                    <pre><code>! ---- FRR (sudo vtysh) ----
+configure terminal
+router bgp 65100
+ address-family l2vpn evpn
+  neighbor 10.1.1.1 activate
+  neighbor 10.1.1.3 activate
+ exit-address-family
+end</code></pre>
+                </div>
+            </section>
+            <section id="cfg-leaf1">
+                <h3>leaf1 <span class="cfg-as">AS 65101</span></h3>
+                <div class="code-block-wrapper">
+                    <button class="copy-btn">Copy</button>
+                    <pre><code># ---- SONiC ----
+sudo config loopback add Loopback0
+sudo config interface ip add Loopback0 10.0.0.11/32
+sudo config interface ip add Ethernet0 10.1.1.1/31
+cat &gt; /tmp/bgp.json &lt;&lt;'EOF'
+{
+    "BGP_NEIGHBOR": {
+        "10.1.1.0": { "asn": "65100", "name": "spine1", "local_addr": "10.1.1.1", "admin_status": "up" }
+    }
+}
+EOF
+sudo config load -y /tmp/bgp.json
+sudo config vlan add 10
+sudo config vlan member add -u 10 Ethernet4
+sudo config vxlan add vtep 10.0.0.11
+sudo config vxlan evpn_nvo add nvo vtep
+sudo config vxlan map add vtep 10 10010
+sudo config save -y
+sudo systemctl restart bgp</code></pre>
+                </div>
+                <div class="code-block-wrapper">
+                    <button class="copy-btn">Copy</button>
+                    <pre><code>! ---- FRR (sudo vtysh) ----
+configure terminal
+router bgp 65101
+ address-family l2vpn evpn
+  neighbor 10.1.1.0 activate
+  advertise-all-vni
+ exit-address-family
+end</code></pre>
+                </div>
+            </section>
+            <section id="cfg-leaf2">
+                <h3>leaf2 <span class="cfg-as">AS 65102</span></h3>
+                <div class="code-block-wrapper">
+                    <button class="copy-btn">Copy</button>
+                    <pre><code># ---- SONiC ----
+sudo config loopback add Loopback0
+sudo config interface ip add Loopback0 10.0.0.12/32
+sudo config interface ip add Ethernet0 10.1.1.3/31
+cat &gt; /tmp/bgp.json &lt;&lt;'EOF'
+{
+    "BGP_NEIGHBOR": {
+        "10.1.1.2": { "asn": "65100", "name": "spine1", "local_addr": "10.1.1.3", "admin_status": "up" }
+    }
+}
+EOF
+sudo config load -y /tmp/bgp.json
+sudo config vlan add 10
+sudo config vlan member add -u 10 Ethernet4
+sudo config vxlan add vtep 10.0.0.12
+sudo config vxlan evpn_nvo add nvo vtep
+sudo config vxlan map add vtep 10 10010
+sudo config save -y
+sudo systemctl restart bgp</code></pre>
+                </div>
+                <div class="code-block-wrapper">
+                    <button class="copy-btn">Copy</button>
+                    <pre><code>! ---- FRR (sudo vtysh) ----
+configure terminal
+router bgp 65102
+ address-family l2vpn evpn
+  neighbor 10.1.1.2 activate
+  advertise-all-vni
+ exit-address-family
+end</code></pre>
+                </div>
+            </section>
+            <section id="cfg-hosts">
+                <h3>host-a / host-b <span class="cfg-as">Alpine</span></h3>
+                <div class="code-block-wrapper">
+                    <button class="copy-btn">Copy</button>
+                    <pre><code># host-a
+ip link set eth0 up
+ip addr add 192.168.10.11/24 dev eth0
+
+# host-b
+ip link set eth0 up
+ip addr add 192.168.10.12/24 dev eth0</code></pre>
+                </div>
+            </section>
+        </div>
+    </div>
+    </div><!-- /tab-config -->
+
+</div>
+
+<script>
+    // Copy to clipboard functionality
+    document.querySelectorAll('.copy-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const pre = btn.nextElementSibling;
+            const code = pre.textContent;
+            
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy text: ', err);
+            });
+        });
+    });
+
+    // Comment highlighting (lines starting with '!' or '#')
+    document.querySelectorAll('pre code').forEach(pre => {
+        const lines = pre.innerHTML.split('\n');
+        const formattedLines = lines.map(line => {
+            if (line.trim().startsWith('!') || line.trim().startsWith('#')) {
+                return '<span class="nx-comment">' + line + '</span>';
+            }
+            return line;
+        });
+        pre.innerHTML = formattedLines.join('\n');
+    });
+</script>
+
+<button id="scrollTopBtn" title="Back to top" aria-label="Scroll back to top">&uarr;</button>
+
+<script>
+    (function () {
+        var btn = document.getElementById('scrollTopBtn');
+        if (!btn) return;
+        window.addEventListener('scroll', function () {
+            if (window.scrollY > 400) {
+                btn.classList.add('show');
+            } else {
+                btn.classList.remove('show');
+            }
+        });
+        btn.addEventListener('click', function () {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+    })();
+</script>
+
+<script>
+    // Tab switching (Guide / Full Config)
+    document.querySelectorAll('.tab-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+            var target = b.getAttribute('data-tab');
+            document.querySelectorAll('.tab-btn').forEach(function (x) { x.classList.remove('active'); });
+            document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
+            b.classList.add('active');
+            document.getElementById('tab-' + target).classList.add('active');
+            window.scrollTo({ top: 0, behavior: 'auto' });
+        });
+    });
+</script>
+
+<script>
+    // Interactive verification cheat-sheet: click a command to reveal output + explanation
+    document.querySelectorAll('.vrfy-cmd').forEach(function (cmd) {
+        cmd.addEventListener('click', function () {
+            var out = cmd.nextElementSibling;
+            if (!out || !out.classList.contains('vrfy-out')) return;
+            var isOpen = out.classList.toggle('open');
+            cmd.classList.toggle('open', isOpen);
+        });
+    });
+</script>
+
+</body>
+</html>
