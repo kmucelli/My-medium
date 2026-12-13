@@ -604,6 +604,44 @@
         <figcaption>Read it left to right: CONFIG_DB holds what you asked for, APPL_DB holds what the apps worked out, ASIC_DB holds what the chip needs, and syncd writes it to the chip. Live status goes into STATE_DB.</figcaption>
     </figure>
 
+    <h3>The databases, briefly</h3>
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th style="width:20%">Database</th><th>What it holds</th><th style="width:30%">Written by &#8594; read by</th></tr></thead>
+            <tbody>
+                <tr><td><code>CONFIG_DB</code></td><td>What you <strong>want</strong>: ports, IPs, VLANs, BGP neighbors, VXLAN. This is what <code>config save</code> writes to <code>config_db.json</code>.</td><td>CLI, <code>config load</code>, gNMI &#8594; the <code>*mgrd</code> helpers, bgpcfgd</td></tr>
+                <tr><td><code>APPL_DB</code></td><td>What the apps <strong>worked out</strong> should be programmed: interfaces, VLANs, neighbors, MACs and routes from FRR.</td><td><code>*mgrd</code>, fpmsyncd, neighsyncd &#8594; orchagent</td></tr>
+                <tr><td><code>ASIC_DB</code></td><td>The same thing translated into <strong>chip language</strong>: SAI objects such as routes, next hops and VLANs.</td><td>orchagent &#8594; syncd</td></tr>
+                <tr><td><code>STATE_DB</code></td><td>What is <strong>actually up</strong> right now: port status, "VLAN 10 created", "tunnel ready". Apps also check it to know when something they depend on is ready.</td><td>many apps &#8594; <code>show</code> commands, other apps</td></tr>
+                <tr><td><code>COUNTERS_DB</code></td><td>Packet, byte and error counters pulled from the chip.</td><td>syncd &#8594; <code>show interfaces counters</code></td></tr>
+            </tbody>
+        </table>
+    </div>
+    <p><strong>How they work together:</strong> nobody calls anybody directly. Each program <em>subscribes</em> to the tables it cares about. When a table changes, Redis tells the subscriber, the subscriber does its part and writes the result into the next database. That's how one command flows down to the chip. You can follow VLAN 10 from Step 2 through every stage on leaf1:</p>
+    <div class="code-block-wrapper">
+        <pre><code># 1. CONFIG_DB: you asked for VLAN 10
+admin@leaf1:~$ sonic-db-cli CONFIG_DB keys 'VLAN|*'
+VLAN|Vlan10
+# 2. APPL_DB: vlanmgrd set it up in Linux and passed it on
+admin@leaf1:~$ sonic-db-cli APPL_DB keys 'VLAN_TABLE:*'
+VLAN_TABLE:Vlan10
+# 3. STATE_DB: vlanmgrd reports it's ready
+admin@leaf1:~$ sonic-db-cli STATE_DB hgetall 'VLAN_TABLE|Vlan10'
+{'state': 'ok'}
+# 4. ASIC_DB: orchagent created a SAI VLAN (the other one is VLAN 1)
+admin@leaf1:~$ sonic-db-cli ASIC_DB keys '*SAI_OBJECT_TYPE_VLAN:*'
+ASIC_STATE:SAI_OBJECT_TYPE_VLAN:oid:0x260000000005db
+ASIC_STATE:SAI_OBJECT_TYPE_VLAN:oid:0x26000000000177</code></pre>
+    </div>
+    <p>Routes skip CONFIG_DB because FRR learns them, not you. BGP learns leaf2's loopback, zebra installs it, fpmsyncd writes it to APPL_DB, and orchagent turns it into a SAI route in ASIC_DB:</p>
+    <div class="code-block-wrapper">
+        <pre><code>admin@leaf1:~$ sonic-db-cli APPL_DB hgetall 'ROUTE_TABLE:10.0.0.12'
+{'protocol': 'bgp', 'nexthop': '10.1.1.0', 'ifname': 'Ethernet0', 'weight': '1'}
+admin@leaf1:~$ sonic-db-cli ASIC_DB keys '*ROUTE_ENTRY*10.0.0.12*'
+ASIC_STATE:SAI_OBJECT_TYPE_ROUTE_ENTRY:{"dest":"10.0.0.12/32","switch_id":"oid:0x21000000000000","vr":"oid:0x300000000000a"}</code></pre>
+    </div>
+
+    <h3>The containers</h3>
     <p>Each SONiC feature runs in its own container. <code>show feature status</code> lists them, and <code>docker ps</code> shows which ones are running. This lab only really uses four of them: <strong>database</strong>, <strong>swss</strong>, <strong>syncd</strong> and <strong>bgp</strong>.</p>
 
     <div class="table-wrapper">
