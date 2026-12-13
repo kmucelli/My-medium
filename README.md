@@ -1,5 +1,5 @@
 # My-medium
-In short, contains articles & various labs that you can use for free, so happy labbing! 
+In short, contains various articles made by me, including labs and configurations that you can use for free, so happy labbing! 
 
 In order to launch articles, please use below links:
 
